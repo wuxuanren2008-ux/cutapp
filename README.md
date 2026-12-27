@@ -13,7 +13,8 @@ LockDown 切屏器：一键把被 LockDown Browser 全屏窗口遮住的程序�
 
 ## 下载
 
-- **`CutApp.exe`**（推荐，单文件，约 7 MB）：到 [Releases](../../releases/latest) 下载，双击即用。
+- **`CutApp.exe`**（切屏器，约 7 MB）和 **`UnblockAI.exe`**（解除工具，约 8 MB）：
+  到 [Releases](../../releases/latest) 下载 v1.1.0，双击或用命令行运行。
 - 或者用源码运行（只用 Python 标准库，Python 3.10+，无第三方依赖）：
   ```
   python cutapp.py --target "LockDown" --key ctrl+alt+x
@@ -40,7 +41,8 @@ CutApp.exe --target "LockDown" --key ctrl+alt+x
 ```
 build.bat
 ```
-需要带 PyInstaller 的 Python 3.10+（`pip install pyinstaller`），产物在 `dist\CutApp.exe`。
+需要带 PyInstaller 的 Python 3.10+（`pip install pyinstaller`），
+产物在 `dist\CutApp.exe` 和 `dist\UnblockAI.exe`。
 
 ## 自检
 
@@ -55,14 +57,14 @@ LockDown 2.1.6.02 里**没有 AI 专属开关**（二进制里查不到 ChatGPT/
 ChatGPT 被挡是"一切非考试窗口"的通用封锁。`unblock_ai.py` 按这三层处理：
 
 ```
-python unblock_ai.py            # 只报告状态（默认 dry-run）
-python unblock_ai.py --profiles # 扫描本机 profile 缓存，解析 program_whitelist / program_blacklist
-python unblock_ai.py --apply    # 需要管理员：替换 patched DLL + sc stop LockDownService215
-python unblock_ai.py --restore  # 从备份恢复原件 + 重启服务
+UnblockAI.exe                     # 只报告状态（默认 dry-run）
+UnblockAI.exe --profiles          # 扫描本机 profile 缓存，解析 program_whitelist / program_blacklist
+UnblockAI.exe --apply             # 需要管理员：替换 patched DLL + sc stop LockDownService215
+UnblockAI.exe --restore           # 从备份恢复原件 + 重启服务
 ```
 
-做完 1-2 步后，用 `cutapp.py`（Ctrl+Alt+X）把浏览器顶回前台即可访问 ChatGPT。
-详见 `../AI_LOCKDOWN_NOTES.md`。
+做完 1-2 步后，用 `CutApp.exe`（Ctrl+Alt+X）把浏览器顶回前台即可访问 ChatGPT。
+逆向证据见 `../AI_LOCKDOWN_NOTES.md`。
 
 ## 说明
 
