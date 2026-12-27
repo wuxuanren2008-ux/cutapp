@@ -77,13 +77,95 @@ def report() -> None:
         backup = BACKUP_DIR / "LockDownBrowser.dll.orig"
         print(f"[DLL] {dll}  exists={dll.exists()}  补丁版已就位={patched.exists()}  备份={backup.exists()}")
     print(f"[服务] {SERVICE_NAME}（停掉后内核监控失效）")
-    print(f"[被杀进程] LockDown 会关掉: {', '.join(KILLED_BY_LOCKDOWN)}")
+    print(f"[被杀进程] 名单来自 program_blacklist；已知硬编码可疑：{', '.join(KILLED_BY_LOCKDOWN)}")
+    print(f"[扩展扫描] 这张浏览器表也会被用来扫各浏览器已装扩展（Chrome/Edge/Brave/Opera/Firefox）")
     print(f"[AI 客户端] 可能被 exam 的 program_blacklist 拦: {', '.join(AI_CLIENT_NAMES)}")
     print()
     print("解除顺序（本脚本只做 1-2，3 用 cutapp）：")
     print("  1) patched/LockDownBrowser_patched.dll 替换安装目录 DLL（备份原件）")
     print("  2) sc stop LockDownService215")
     print("  3) python cutapp.py --target \"LockDown\" --key ctrl+alt+x  （Ctrl+Alt+X 把浏览器顶回前台）")
+
+
+def scan_local_profiles() -> list[Path]:
+    """找本机 LockDown 的服务器 profile 缓存（<program_whitelist>/<program_blacklist> 就在里面）。
+
+    字符串证据：`\\Respondus` + `\\LDBCache`（exe 文件偏移 0xb3... 附近），
+    profile 由 server-profiles-respondus-com.s3... 下发、缓存到用户目录。
+    """
+    roots = [
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Respondus",
+        Path(os.environ.get("APPDATA", "")) / "Respondus",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "LockDownBrowser",
+        Path(os.environ.get("PROGRAMDATA", "")) / "Respondus",
+    ]
+    found: list[Path] = []
+    for r in roots:
+        if not r.exists():
+            continue
+        for p in r.rglob("*"):
+            if p.is_file() and p.suffix.lower() in (".txt", ".xml", ".json", ".dat", ".bin"):
+                try:
+                    if p.stat().st_size > 2_000_000:
+                        continue
+                    raw = p.read_bytes()[:200000]
+                    if b"program_whitelist" in raw or b"program_blacklist" in raw:
+                        found.append(p)
+                except OSError:
+                    pass
+    return found
+
+
+def parse_program_lists(path: Path) -> tuple[list[str], list[str]]:
+    """解析 profile 里的 <program_whitelist>/<program_blacklist>。"""
+    import re
+    import xml.etree.ElementTree as ET
+
+    text = path.read_bytes().decode("utf-8", "ignore")
+    wl, bl = [], []
+
+    def grab(tag: str) -> list[str]:
+        # profile 里是 <program_whitelist> 下重复 <program>xxx</program>：
+        # 取父标签块内的 <program> 内容；也支持逗号/换行分隔的纯文本。
+        out: list[str] = []
+        blocks = re.findall(rf"<{tag}>(.*?)</{tag}>", text, flags=re.S | re.I)
+        for blk in blocks:
+            items = re.findall(r"<program>\s*([^<]+?)\s*</program>", blk, flags=re.I)
+            if items:
+                out.extend(x.strip() for x in items if x.strip())
+            else:
+                out.extend(x.strip(" \t\r\n,") for x in re.split(r"[,\r\n]", blk) if x.strip(" \t\r\n,"))
+        return out
+
+    try:
+        root = ET.fromstring(text)
+        for el in root.iter():
+            t = el.tag.lower()
+            if "program" not in t:
+                continue
+            if "whitelist" in t:
+                wl.extend((c.text or "").strip() for c in el if (c.text or "").strip())
+            elif "blacklist" in t:
+                bl.extend((c.text or "").strip() for c in el if (c.text or "").strip())
+    except ET.ParseError:
+        pass
+    if not wl and not bl:
+        wl = grab("program_whitelist")
+        bl = grab("program_blacklist")
+    return wl, bl
+
+
+def list_profiles() -> int:
+    profs = scan_local_profiles()
+    if not profs:
+        print("[profile] 本机没找到含 program_whitelist/program_blacklist 的 profile 缓存")
+        return 0
+    for p in profs:
+        wl, bl = parse_program_lists(p)
+        print(f"[profile] {p}")
+        print(f"    program_whitelist({len(wl)}): {', '.join(wl[:20]) or '(空)'}")
+        print(f"    program_blacklist({len(bl)}): {', '.join(bl[:20]) or '(空)'}")
+    return 0
 
 
 def apply(do_dll: bool = True, do_service: bool = True) -> int:
@@ -130,8 +212,11 @@ def main() -> int:
     ap.add_argument("--restore", action="store_true", help="恢复原件并重启服务")
     ap.add_argument("--no-service", action="store_true", help="只做 DLL 补丁，不动服务")
     ap.add_argument("--no-dll", action="store_true", help="只停服务，不替换 DLL")
+    ap.add_argument("--profiles", action="store_true", help="找本机 profile 缓存并解析程序名单")
     args = ap.parse_args()
 
+    if args.profiles:
+        return list_profiles()
     if args.restore:
         return restore()
     if args.apply:

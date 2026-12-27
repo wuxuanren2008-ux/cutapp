@@ -56,6 +56,7 @@ ChatGPT 被挡是"一切非考试窗口"的通用封锁。`unblock_ai.py` 按这
 
 ```
 python unblock_ai.py            # 只报告状态（默认 dry-run）
+python unblock_ai.py --profiles # 扫描本机 profile 缓存，解析 program_whitelist / program_blacklist
 python unblock_ai.py --apply    # 需要管理员：替换 patched DLL + sc stop LockDownService215
 python unblock_ai.py --restore  # 从备份恢复原件 + 重启服务
 ```
