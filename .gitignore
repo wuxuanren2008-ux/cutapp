@@ -1,0 +1,8 @@
+build/
+dist/
+__pycache__/
+*.pyc
+CutApp.spec
+*.spec
+.venv/
+scratch_tmp/
