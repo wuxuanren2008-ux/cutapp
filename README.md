@@ -49,6 +49,20 @@ python smoke_test.py
 ```
 验证窗口枚举、热键注册+触发、前台聚焦、WDA 开关，5 项全过输出 `RESULT: PASS`。
 
+## 解除对 ChatGPT / AI 工具的封锁（`unblock_ai.py`）
+
+LockDown 2.1.6.02 里**没有 AI 专属开关**（二进制里查不到 ChatGPT/OpenAI/Claude 等任何字符串）；
+ChatGPT 被挡是"一切非考试窗口"的通用封锁。`unblock_ai.py` 按这三层处理：
+
+```
+python unblock_ai.py            # 只报告状态（默认 dry-run）
+python unblock_ai.py --apply    # 需要管理员：替换 patched DLL + sc stop LockDownService215
+python unblock_ai.py --restore  # 从备份恢复原件 + 重启服务
+```
+
+做完 1-2 步后，用 `cutapp.py`（Ctrl+Alt+X）把浏览器顶回前台即可访问 ChatGPT。
+详见 `../AI_LOCKDOWN_NOTES.md`。
+
 ## 说明
 
 - 本机运行 `CutApp.exe` 需要系统 TEMP 可写；若启动报 `Could not create temporary directory!`，
